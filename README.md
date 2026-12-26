@@ -103,6 +103,7 @@ Using this skill, your AI agent produces cohesive, white-canvas presentations co
   - **Optional Windows Enhancement (`pywin32` COM):** unlocks direct PowerPoint Desktop `TimeLine.MainSequence` click animations, TrueType font embedding, and native `Export("PNG")`.
 - **Clickable Slides & Presenter-Paced Storytelling:** Every slide can be stepped **click by click** — hub-and-spoke branches connect one by one, pillars swap synchronized left-side illustrations on each click, architecture diagrams spotlight one glowing layer per click, and benchmark bars grow upward model by model.
 - **Click-Driven Spotlight Stacks:** Automatically dims complex architecture diagrams into a grayscale blueprint and reveals one colored glowing layer per click before ending on a full animated view.
+- **Custom Illustrations (SVG + Optional AI Artwork):** Generates crisp **2× retina SVG concept illustrations** (`520×300 px` → `260×150 pt`) out of the box with zero API keys required; when custom raster logos or artwork are needed, it uses your host agent's image generator (and falls back cleanly to SVG vectors if unavailable).
 - **AI Diagram Approval Gate:** Always edits clean static base images (never frozen GIF frames) and asks for visual approval before slicing spotlight layers.
 - **Clean Slides + Synchronized Speaker Notes:** Zero *"click here"* hints on slides; `[Click N]` oral cues live cleanly inside Speaker Notes (with optional A4 printable script PDF).
 - **Mandatory QA:** OOXML validation (`Total OOXML errors: 0`) plus visual PNG inspection of every rendered slide.
@@ -204,7 +205,7 @@ Copy the folder into `~/.gemini/config/skills/editorial-storytelling-pptx` (glob
 ## How the 5-Phase Workflow Works
 
 1. **Brand Identity & Narrative Plan** — Lock a restrained editorial palette on `#FFFFFF`, portable typography, brand emblem (`!!brand_logo`), and slide-by-slide outline.
-2. **Motion & Asset Generation** — Render crisp **Remotion** scenes or **HTML5/SVG** frames via headless browser CDP + Pillow (`loop=0`); slice architecture diagrams into ghost + colored spotlight layers (with user approval gate on AI-edited images).
+2. **Motion & Illustrations** — Generate **2× retina SVG concept cards** or use your host agent's image generator for custom artwork; render **Remotion** scenes or **HTML5/SVG** frames via headless browser CDP + Pillow (`loop=0`), and slice architecture diagrams into ghost + colored spotlight layers (with an approval gate before rebuilding).
 3. **Editorial Layout & Storytelling Patterns** — Apply the 9 reusable slide archetypes across a `960×540 pt` grid with zero on-slide click instructions.
 4. **Cross-Platform PPTX Build** — Generate `.pptx` cleanly via `python-pptx` (Linux/macOS/Windows) or PowerPoint Desktop COM (`pywin32` on Windows), with slide counters (`01 / N`) and synchronized Speaker Notes.
 5. **Validation & Visual QA** — Verify `Total OOXML errors: 0` and visually inspect exported `SlideN.PNG` renders via LibreOffice/PowerPoint before finishing.
