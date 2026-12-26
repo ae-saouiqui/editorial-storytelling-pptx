@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Temporary build & render artifacts
+_tmp_scenes/
+edge_profile*/
+renders/
+renders_*/
+*.tmp.pptx
+*.pptx
+*.pdf
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

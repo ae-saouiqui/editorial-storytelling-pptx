@@ -1,0 +1,39 @@
+{
+  "name": "editorial-storytelling-pptx",
+  "version": "1.0.0",
+  "description": "Global AI skill for building studio-grade, Morph-animated PowerPoint decks with codec-free GIFs.",
+  "bin": {
+    "editorial-storytelling-pptx": "./bin/install.js"
+  },
+  "files": [
+    "SKILL.md",
+    "references/",
+    "requirements.txt",
+    "bin/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Es-saouiqui Amine",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ae-saouiqui/editorial-storytelling-pptx.git"
+  },
+  "homepage": "https://github.com/ae-saouiqui/editorial-storytelling-pptx#readme",
+  "bugs": {
+    "url": "https://github.com/ae-saouiqui/editorial-storytelling-pptx/issues"
+  },
+  "keywords": [
+    "antigravity",
+    "agent-skill",
+    "skill",
+    "pptx",
+    "powerpoint",
+    "morph",
+    "presentation",
+    "storytelling"
+  ]
+}
