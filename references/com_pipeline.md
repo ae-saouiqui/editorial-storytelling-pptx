@@ -1,35 +1,89 @@
-# PowerPoint Desktop COM (`pywin32`) Build Guide
+# Cross-Platform PPTX Build Guide (`python-pptx` & Optional Windows COM)
 
-Essential patterns for generating fully editable, Morph-animated, font-embedded `.pptx`
-decks directly through Windows PowerPoint Desktop COM (`pywin32`).
+Build clean, editable, Morph-ready `16:9` (`960×540 pt`) `.pptx` decks across **Linux,
+macOS, and Windows**.
 
-## 1. Core Constants & BGR Color Helper
+---
 
-PowerPoint COM expects colors as **BGR** integers (not RGB hex):
+## 1. Cross-Platform Core (`python-pptx` — Linux, macOS, Windows)
+
+Use `python-pptx` as the default portable builder when targeting Linux, macOS, or CI:
+
+```python
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.oxml import parse_xml
+from pptx.oxml.ns import nsdecls
+
+prs = Presentation()
+prs.slide_width = Inches(13.333)   # 960 pt
+prs.slide_height = Inches(7.5)     # 540 pt
+blank = prs.slide_layouts[6]
+
+slide = prs.slides.add_slide(blank)
+
+# Pure white background
+bg = slide.background.fill
+bg.solid()
+bg.fore_color.rgb = RGBColor(255, 255, 255)
+
+# Persistent Morph object name (`!!` convention for PowerPoint Morph)
+logo = slide.shapes.add_picture("assets/logo.png", Pt(48), Pt(24), width=Pt(38), height=Pt(38))
+logo.name = "!!brand_logo"
+
+# Native speaker notes
+slide.notes_slide.notes_text_frame.text = "[Click 1] Introduce the visual narrative..."
+```
+
+### Adding Native Morph XML (`p16:morph`) in `python-pptx`
+```python
+def enable_morph_transition(slide, duration_ms: int = 900):
+    mc_alt = parse_xml(
+        f'<mc:AlternateContent {nsdecls("mc", "p", "p14", "p16")}>'
+        f'  <mc:Choice Requires="p16">'
+        f'    <p:transition p14:dur="{duration_ms}">'
+        f'      <p16:morph option="byObject"/>'
+        f'    </p:transition>'
+        f'  </mc:Choice>'
+        f'  <mc:Fallback>'
+        f'    <p:transition p14:dur="{duration_ms}"><p:fade/></p:transition>'
+        f'  </mc:Fallback>'
+        f'</mc:AlternateContent>'
+    )
+    slide._element.append(mc_alt)
+```
+
+### Visual QA on Linux / macOS (LibreOffice + `pdftoppm`)
+```bash
+soffice --headless --convert-to pdf deck.pptx --outdir ./renders
+pdftoppm -png -r 150 ./renders/deck.pdf ./renders/Slide
+```
+
+---
+
+## 2. Optional Windows Enhancement — PowerPoint Desktop COM (`pywin32`)
+
+When running on **Windows with Microsoft PowerPoint Desktop installed**, COM automation unlocks
+native click choreography (`TimeLine.MainSequence`), font embedding, and direct `Export`.
+
+### BGR Color Helper & Key Constants
+PowerPoint COM uses **BGR** integers:
 ```python
 def rgb(r, g, b):
     return r + (g << 8) + (b << 16)
 
-SW, SH = 960.0, 540.0  # 16:9 canvas in points (13.333 in × 7.5 in)
-
+SW, SH = 960.0, 540.0
 ppLayoutBlank = 12
 msoTrue, msoFalse = -1, 0
-msoAnimEffectFade = 10
-msoAnimEffectFly = 2
-msoAnimEffectWipe = 22
-msoAnimEffectZoom = 23
+msoAnimEffectFade, msoAnimEffectFly, msoAnimEffectWipe, msoAnimEffectZoom = 10, 2, 22, 23
 msoAnimDirectionUp = 1
-msoAnimTriggerOnPageClick = 1
-msoAnimTriggerWithPrevious = 2
-msoAnimTriggerAfterPrevious = 3
+msoAnimTriggerOnPageClick, msoAnimTriggerWithPrevious, msoAnimTriggerAfterPrevious = 1, 2, 3
 ppEffectMorphByObject = 3954
 ```
 
-## 2. `RetryProxy` Wrapper (Prevent Transient COM Failures)
-
-Office COM frequently raises `RPC_E_CALL_REJECTED` (`-2147418111` / `-2147417846`) while
-busy. Wrap the `PowerPoint.Application` object and all returned COM proxies:
-
+### `RetryProxy` Wrapper (Handles Transient `RPC_E_CALL_REJECTED`)
 ```python
 import time
 
@@ -73,59 +127,37 @@ class RetryProxy:
         return attr
 ```
 
-## 3. Morph Transitions & Click Choreography
+### Morph, Click-Swapped Stacks & Font Embedding (COM)
+```python
+# Seamless Morph
+slide.SlideShowTransition.EntryEffect = ppEffectMorphByObject
+slide.SlideShowTransition.Duration = 0.90
 
-- **Seamless Morph (`!!` convention):** set the exact same `shape.Name` prefixed with `!!`
-  on consecutive slides (e.g., `!!brand_logo`, `!!accent_bar`, `!!sN_badge`) and enable:
-  ```python
-  slide.SlideShowTransition.EntryEffect = ppEffectMorphByObject
-  slide.SlideShowTransition.Duration = 0.90
-  ```
-- **Click-swapped stacks (spotlight layers or synced illustrations):**
-  ```python
-  seq = slide.TimeLine.MainSequence
-  for idx in range(1, len(pics)):
-      ein = seq.AddEffect(pics[idx]._obj, msoAnimEffectFade, 0, msoAnimTriggerOnPageClick)
-      ein.Timing.Duration = 0.30
-      ex = seq.AddEffect(pics[idx - 1]._obj, msoAnimEffectFade, 0, msoAnimTriggerWithPrevious)
-      ex.Exit = msoTrue
-      ex.Timing.Duration = 0.25
-  ```
-- **Upward-growing native bar charts:**
-  ```python
-  eb = seq.AddEffect(bar._obj, msoAnimEffectWipe, 0, trigger)
-  eb.Timing.Duration = 0.42
-  eb.EffectParameters.Direction = msoAnimDirectionUp
-  ```
+# Click-swapped spotlight / illustration stack
+seq = slide.TimeLine.MainSequence
+for idx in range(1, len(pics)):
+    ein = seq.AddEffect(pics[idx]._obj, msoAnimEffectFade, 0, msoAnimTriggerOnPageClick)
+    ein.Timing.Duration = 0.30
+    ex = seq.AddEffect(pics[idx - 1]._obj, msoAnimEffectFade, 0, msoAnimTriggerWithPrevious)
+    ex.Exit = msoTrue
+    ex.Timing.Duration = 0.25
 
-## 4. Clean Build, Font Embedding & PNG Export
+# Two-pass save with embedded TrueType fonts + PNG export
+pres.SaveAs(str(tmp_pptx))
+pres.Close()
+pres = app.Presentations.Open(str(tmp_pptx), msoFalse, msoFalse, msoFalse)
+pres.Export(str(renders_dir), "PNG", 1280, 720)
+pres.SaveAs(str(out_pptx), 24, msoTrue)
+pres.Close()
+```
 
-1. Kill stale PowerPoint processes before starting (`taskkill /F /IM POWERPNT.EXE`).
-2. Save to a temporary build path first, close, reopen, export `1280×720` PNGs, and perform
-   the final save with **embedded fonts** (`24` = `ppSaveAsOpenXMLPresentation`, `msoTrue` =
-   embed TrueType fonts):
-   ```python
-   pres.SaveAs(str(tmp_pptx))
-   pres.Close()
+---
 
-   pres = app.Presentations.Open(str(tmp_pptx), msoFalse, msoFalse, msoFalse)
-   for old in renders_dir.glob("Slide*.PNG"):
-       old.unlink()
-   pres.Export(str(renders_dir), "PNG", 1280, 720)
-   pres.SaveAs(str(out_pptx), 24, msoTrue)
-   pres.Close()
-   ```
-3. Populate Speaker Notes via `slide.NotesPage.Shapes.Placeholders(2).TextFrame.TextRange.Text`.
-4. Always remember: **static PNG exports** display frame 0 of embedded GIFs and the top
-   overlapping shape of click-swapped stacks. Verify final playback inside PowerPoint Slide Show
-   for motion behavior, and inspect PNGs for layout, contrast, wrapping, and spacing.
+## 3. Portable Fonts & Validation
 
-## 5. OOXML Validation & Environment Notes
-
-- Validate every generated `.pptx` with `pptx-ooxml-integrity-validator` (`validate_pptx.py`)
-  to prevent Microsoft PowerPoint *"Repair"* prompts. Target **`Total OOXML errors: 0`**.
-- **Windows sandbox note:** invoking a project Python venv with COM (`pywin32`) or headless
-  Edge may require unsandboxed execution (`BypassSandbox: true`). Always keep `.pptx` builds
-  idempotent and leave previous deck versions intact when creating a new themed edition.
-- **Speaker speech PDF companion:** generate a clean printable HTML sheet and convert with
-  Edge `--headless=new --disable-gpu --user-data-dir=... --print-to-pdf=out.pdf --no-pdf-header-footer`.
+- **Portable font fallbacks:** `Bahnschrift` / `Calibri` / `Liberation Sans` for headings;
+  `Segoe UI` / `Arial` / `Inter` for body; `Consolas` / `DejaVu Sans Mono` for kickers.
+- **Speaker speech PDF companion:** convert clean printable HTML to A4 PDF via headless
+  Chrome/Chromium/Edge `--print-to-pdf=out.pdf --no-pdf-header-footer`.
+- **Integrity verification:** run an OOXML validator on every finished `.pptx` and verify
+  `Total OOXML errors: 0` before delivery.

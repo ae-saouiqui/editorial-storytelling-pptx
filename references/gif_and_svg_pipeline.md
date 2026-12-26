@@ -1,23 +1,56 @@
-# HTML5/SVG → Edge CDP → Looping GIF & Spotlight Pipeline
+# Motion Asset Pipeline: Remotion, HTML5/SVG & Spotlight Layers
 
-Techniques for generating crisp, codec-free animations and spotlight layers that play
-reliably inside PowerPoint on Windows without MP4 codecs or external video dependencies.
+Generate crisp, cross-platform animations (Linux, macOS, Windows) that play reliably in
+PowerPoint, Keynote, and LibreOffice without broken video codecs.
 
-## 1. Retina SVG → PNG & Animated HTML5 → Looping GIF (Edge CDP)
+---
 
-Render HTML/SVG scenes in headless Microsoft Edge and capture frames over the Chrome
-DevTools Protocol (`websockets`), then assemble into high-quality PNGs or looping GIFs
-with Pillow.
+## 1. Choosing Your Animation Engine
 
-### Recommended Edge Launch Flags
+| Engine | Best For | Output Format |
+| :--- | :--- | :--- |
+| **HTML5/SVG + Headless Browser CDP (`websockets`)** | 2× retina cards, network graphs, pulsing pipelines, zero Node deps | Looping GIF (`loop=0`) & PNG |
+| **Remotion (`React` + `TypeScript`)** | Spring physics, curvy SVG roadmaps, focus cycles, code-to-fleet scenes | MP4 (via `npx remotion render`) → Looping GIF |
+
+> **Why convert Remotion / HTML5 clips to looping GIFs (`loop=0`)?** Looping GIFs never
+> depend on OS video codecs, work cleanly across Windows, macOS, and Linux, and blend
+> seamlessly on `#FFFFFF` slides. Keep MP4 only when audio or 60fps video playback is required.
+
+---
+
+## 2. Cross-Platform HTML5/SVG → Headless Browser CDP → Pillow GIF
+
+Auto-detect Google Chrome, Chromium, or Microsoft Edge across Linux, macOS, and Windows:
+
+```python
+import platform, shutil
+from pathlib import Path
+
+def find_browser() -> str:
+    candidates = [
+        "google-chrome", "chromium", "chromium-browser",
+        "microsoft-edge", "msedge",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    for c in candidates:
+        found = shutil.which(c) or (c if Path(c).exists() else None)
+        if found:
+            return found
+    raise FileNotFoundError("No Chromium/Chrome/Edge browser found on PATH.")
+```
+
+### Launch Flags & Deterministic Frame Capture
 ```python
 proc = subprocess.Popen(
     [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        find_browser(),
         "--headless=new",
         "--disable-gpu",
         f"--remote-debugging-port={PORT}",
-        f"--user-data-dir={profile_dir}",  # dedicated temp profile per script
+        f"--user-data-dir={profile_dir}",
         f"--window-size={W},{H}",
         html_path.as_uri(),
     ],
@@ -25,38 +58,39 @@ proc = subprocess.Popen(
     stderr=subprocess.DEVNULL,
 )
 ```
-
-### Key Rendering Rules
-- **Static retina illustrations:** use a `viewBox="0 0 260 150"` SVG rendered at `W=520, H=300`
-  (`2×` scale) and inserted at `260×150 pt` in PowerPoint for razor-sharp typography and curves.
-- **Deterministic GIF frame capture:** expose a JS function `window.setFrame(t)` (where
-  `t ∈ [0, 1)`) instead of relying on wall-clock timers. Loop `i` from `0..N-1`, call
-  `Runtime.evaluate` with `window.setFrame(i / N)`, then capture via `Page.captureScreenshot`.
-- **Pillow GIF assembly:**
+- **2× Retina static illustrations:** author SVG at `viewBox="0 0 260 150"`, render at
+  `W=520, H=300`, and place at `260×150 pt` in `.pptx`.
+- **Deterministic frames:** expose `window.setFrame(t)` (`t ∈ [0, 1]`) and step `i` via CDP
+  `Runtime.evaluate` + `Page.captureScreenshot` rather than relying on wall-clock sleeps.
+- **Pillow GIF export:**
   ```python
   from PIL import Image
 
-  # Convert RGB frames with MEDIANCUT quantization and explicit infinite loop
-  quantized = [f.convert("RGB").quantize(colors=256, method=Image.MEDIANCUT) for f in frames]
-  quantized[0].save(
-      out_gif,
-      save_all=True,
-      append_images=quantized[1:],
-      duration=int(1000 / fps),
-      loop=0,
-      optimize=True,
-  )
+  quantized = [f.convert("RGB").quantize(colors=128, method=Image.MEDIANCUT) for f in frames]
+  quantized[0].save(out_gif, save_all=True, append_images=quantized[1:], duration=int(1000 / fps), loop=0, optimize=True)
   ```
-- **Unique debug ports:** assign a distinct `--remote-debugging-port` per renderer script
-  (e.g., `9260`, `9262`, `9268`) so concurrent runs never collide.
-- **Sandbox note on Windows:** headless Edge fails inside strict sandboxes with
-  `CoCreateInstance of Elevator failed; hr =80070005`. Run renderer scripts with elevated /
-  unsandboxed execution when needed.
 
-## 2. Spotlight Layer Slicer (Ghost + Highlighted Crops)
+---
 
-Use this Pillow pattern to turn any clean `1000×562` architecture or workflow image into
-a progressive click-by-click spotlight deck:
+## 3. Remotion Workflow (React + TypeScript → Slide Clip / GIF)
+
+1. Scaffold or open your Remotion project (`npx remotion render src/index.ts SceneId out.mp4`).
+2. Design scenes on a **pure `#FFFFFF` stage matching slide dimensions** (`1920×1080` or
+   stage ratio matching your target slot on slide).
+3. Use `interpolate` + `spring` for clean beat-by-beat storytelling (e.g., node glow transitions,
+   arrow stroke offsets, grid convergence).
+4. Optional conversion from Remotion MP4 to lightweight cross-platform looping GIF:
+   ```python
+   # Decode PNG frames via ffmpeg (portable even with stripped ffmpeg builds) and quantize via Pillow
+   subprocess.run(["ffmpeg", "-y", "-i", str(mp4_path), str(tmp_dir / "f_%04d.png")], check=True)
+   # Sample stride frames, resize cleanly with Image.LANCZOS, and save with loop=0 + final hold frame
+   ```
+
+---
+
+## 4. Spotlight Layer Slicer (Ghost + Highlighted Crops)
+
+Turn any clean `1000×562` architecture or pipeline diagram into a click-by-click spotlight stack:
 
 ```python
 from pathlib import Path
@@ -65,59 +99,37 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 TW, TH = 1000, 562
 RADIUS = 16
 
-# (output_filename, (x0, y0, x1, y1) normalized coordinates, (r, g, b))
 LAYERS = [
-    ("layer_1_api.png",   (0.018, 0.300, 0.274, 0.728), (13, 148, 136)),
-    ("layer_2_orch.png",  (0.305, 0.300, 0.471, 0.728), (124, 58, 237)),
-    # ... tighten each normalized box tightly around its dashed border!
+    ("layer_1_api.png",  (0.018, 0.300, 0.274, 0.728), (13, 148, 136)),
+    ("layer_2_orch.png", (0.305, 0.300, 0.471, 0.728), (124, 58, 237)),
 ]
 
 def build_spotlights(src_path: Path, out_dir: Path):
     base = Image.open(src_path).convert("RGBA").resize((TW, TH), Image.LANCZOS)
+    gray = ImageOps.grayscale(base.convert("RGB")).convert("RGBA")
+    dimmed = Image.blend(gray, Image.new("RGBA", (TW, TH), (255, 255, 255, 255)), 0.78)
+    dimmed.convert("RGB").save(out_dir / "layer_0_ghost.png", "PNG")
 
-    # 1. Dimmed grayscale blueprint (blended 78% toward pure white)
-    gray_rgba = ImageOps.grayscale(base.convert("RGB")).convert("RGBA")
-    white_rgba = Image.new("RGBA", (TW, TH), (255, 255, 255, 255))
-    dimmed_base = Image.blend(gray_rgba, white_rgba, 0.78)
-    dimmed_base.convert("RGB").save(out_dir / "layer_0_ghost.png", "PNG")
-
-    # 2. One full-color spotlight frame per architectural layer
     for fname, (nx0, ny0, nx1, ny1), (r, g, b) in LAYERS:
         box = [int(round(nx0 * TW)), int(round(ny0 * TH)), int(round(nx1 * TW)), int(round(ny1 * TH))]
-
         mask = Image.new("L", (TW, TH), 0)
         ImageDraw.Draw(mask).rounded_rectangle(box, radius=RADIUS, fill=255)
-        soft_mask = mask.filter(ImageFilter.GaussianBlur(2))
+        comp = dimmed.copy()
+        comp.paste(base, (0, 0), mask.filter(ImageFilter.GaussianBlur(2)))
 
-        comp = dimmed_base.copy()
-        comp.paste(base, (0, 0), soft_mask)
-
-        # Outer luminous glow
         glow = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
         ImageDraw.Draw(glow).rounded_rectangle(box, radius=RADIUS, outline=(r, g, b, 190), width=6)
-        glow = glow.filter(ImageFilter.GaussianBlur(6))
-        comp = Image.alpha_composite(comp, glow)
+        comp = Image.alpha_composite(comp, glow.filter(ImageFilter.GaussianBlur(6)))
 
-        # Crisp solid border
         border = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
         ImageDraw.Draw(border).rounded_rectangle(box, radius=RADIUS, outline=(r, g, b, 255), width=3)
-        comp = Image.alpha_composite(comp, border)
-
-        comp.convert("RGB").save(out_dir / fname, "PNG")
+        Image.alpha_composite(comp, border).convert("RGB").save(out_dir / fname, "PNG")
 ```
 
-### Alignment Tips
-- Always verify every spotlight PNG visually to confirm the rounded box does not clip nearby
-  labels (e.g., connector titles or framework headers).
-- Keep the final animated GIF at the exact same `TW × TH` dimensions so click transitions
-  fade smoothly with zero pixel jump.
+## 5. AI Diagram Edit Approval Gate
 
-## 3. AI Image-Edit Approval Gate
-
-When updating a diagram using an image generator:
-1. Always edit the **clean static base JPG/PNG** — never a frame grabbed from an animated GIF
-   (otherwise glowing pulse dots freeze permanently into the diagram).
+When updating a diagram with an image generator:
+1. Always edit a **clean static base JPG/PNG** — never a frame extracted from an animated GIF.
 2. Save to a **new filename**; never overwrite the original asset.
-3. Visually verify all text labels, arrows, icons, and alignment against the original.
-4. **Show the new image to the user for approval before** regenerating spotlight PNGs/GIFs
-   or rebuilding the `.pptx`.
+3. Inspect labels and bounding alignment visually, and **present to the user for approval**
+   before slicing new spotlight PNGs or rebuilding `.pptx`.

@@ -1,7 +1,7 @@
 {
   "name": "editorial-storytelling-pptx",
   "version": "1.0.0",
-  "description": "Global AI skill for building studio-grade, Morph-animated PowerPoint decks with codec-free GIFs.",
+  "description": "Cross-platform AI skill for building studio-grade, Morph-animated PowerPoint (.pptx) presentations with Remotion, HTML5/SVG looping GIFs, spotlight walkthroughs, and speaker notes.",
   "bin": {
     "editorial-storytelling-pptx": "./bin/install.js"
   },
@@ -32,6 +32,7 @@
     "skill",
     "pptx",
     "powerpoint",
+    "remotion",
     "morph",
     "presentation",
     "storytelling"

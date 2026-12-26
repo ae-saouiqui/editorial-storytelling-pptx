@@ -40,11 +40,11 @@ try {
     }
   }
 
-  console.log(`\n✅ Installed "${SKILL_NAME}" (${isLocal ? "project" : "global"}) to:`);
-  console.log(`   ${targetDir}\n`);
-  console.log("Next step (Windows PowerPoint COM & GIF rendering):");
-  console.log("   pip install pywin32 Pillow websockets\n");
+  console.log(`\nInstalled "${SKILL_NAME}" (${isLocal ? "project" : "global"}) to:`);
+  console.log(`  ${targetDir}\n`);
+  console.log("Install Python dependencies (Linux / macOS / Windows):");
+  console.log(`  pip install -r "${path.join(targetDir, "requirements.txt")}"\n`);
 } catch (err) {
-  console.error(`\n❌ Failed to install "${SKILL_NAME}": ${err.message}\n`);
+  console.error(`\nFailed to install "${SKILL_NAME}": ${err.message}\n`);
   process.exit(1);
 }
